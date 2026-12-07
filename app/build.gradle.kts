@@ -1,3 +1,8 @@
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.sin
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -40,22 +45,19 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
 }
 
-// Automatically synthesize lossless 44.1kHz stereo offline ambient BGM audio packs (~104MB total)
-// during APK compilation so the app ships with genuine high-fidelity offline soundscapes (>= 100MB APK)
-// while keeping the source code repository ultra-lightweight for fast GitHub upload.
 tasks.register("generateOfflineResourcePacks") {
     doLast {
         val audioDir = file("src/main/assets/offline_packs/audio")
         audioDir.mkdirs()
 
-        fun writeWavPack(outFile: java.io.File, durationSec: Int, mode: String) {
+        fun writeWavPack(outFile: File, durationSec: Int, mode: String) {
             if (outFile.exists() && outFile.length() > 20_000_000L) return
             val sampleRate = 44100
             val channels = 2
             val bitsPerSample = 16
             val totalSamples = sampleRate * durationSec
             val dataSize = totalSamples * channels * (bitsPerSample / 8)
-            java.io.BufferedOutputStream(java.io.FileOutputStream(outFile), 65536).use { out ->
+            BufferedOutputStream(FileOutputStream(outFile), 65536).use { out ->
                 fun writeStr(s: String) = out.write(s.toByteArray(Charsets.US_ASCII))
                 fun writeIntLE(v: Int) {
                     out.write(v and 0xFF); out.write((v shr 8) and 0xFF)
@@ -92,7 +94,7 @@ tasks.register("generateOfflineResourcePacks") {
                         }
                         "wind" -> {
                             b0 = 0.994 * b0 + white * 0.022
-                            val mod = 0.55 + 0.45 * kotlin.math.sin(i.toDouble() / sampleRate * 0.65)
+                            val mod = 0.55 + 0.45 * sin(i.toDouble() / sampleRate * 0.65)
                             b0 * mod * 0.45
                         }
                         "fire" -> {
@@ -108,7 +110,6 @@ tasks.register("generateOfflineResourcePacks") {
                     val v = (sample.coerceIn(-0.95, 0.95) * 32767.0).toInt()
                     val lo = (v and 0xFF).toByte()
                     val hi = ((v shr 8) and 0xFF).toByte()
-                    // Stereo L + R
                     chunk[pos++] = lo; chunk[pos++] = hi
                     chunk[pos++] = lo; chunk[pos++] = hi
                     if (pos == chunk.size) {
@@ -120,11 +121,10 @@ tasks.register("generateOfflineResourcePacks") {
             }
         }
 
-        // 4 lossless 150-second stereo ambient soundscapes (~26.4MB each -> ~105.8MB total)
-        writeWavPack(java.io.File(audioDir, "rain_hq.wav"), 150, "rain")
-        writeWavPack(java.io.File(audioDir, "wind_hq.wav"), 150, "wind")
-        writeWavPack(java.io.File(audioDir, "fire_hq.wav"), 150, "fire")
-        writeWavPack(java.io.File(audioDir, "soft_hq.wav"), 150, "soft")
+        writeWavPack(File(audioDir, "rain_hq.wav"), 150, "rain")
+        writeWavPack(File(audioDir, "wind_hq.wav"), 150, "wind")
+        writeWavPack(File(audioDir, "fire_hq.wav"), 150, "fire")
+        writeWavPack(File(audioDir, "soft_hq.wav"), 150, "soft")
         println("Moxia Offline Audio Packs generated (~106MB lossless stereo WAV).")
     }
 }
